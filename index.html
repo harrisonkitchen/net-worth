@@ -23,6 +23,11 @@ button,input,select{font:inherit;color:inherit}button,select,input[type=search]{
 button{cursor:pointer;font-weight:700}button:hover,select:hover{border-color:var(--hud)}button:disabled{opacity:.4}
 :focus-visible{outline:2px solid var(--hud);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style><style>
+.r.h .order{display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;min-width:0;min-height:36px;padding:0;border:0;background:none;color:inherit;font:inherit;white-space:nowrap}
+.r.h .order:hover,.r.h .order[aria-pressed=true]{color:var(--hud)}
+.order::after{content:attr(data-arrow);font-size:12px;letter-spacing:0}
+@media(max-width:700px){.r.h .order{font-size:12px;gap:1px;letter-spacing:0}}
 </style></head><body>
 <style>
 .tape{background:#010509;border-bottom:1px solid var(--line);overflow:hidden;white-space:nowrap;box-shadow:0 0 24px #4fd8ff33}.tape div{display:inline-block;padding-block:10px;font-family:var(--D);animation:t 90s linear infinite}.tape:hover div{animation-play-state:paused}.tape span{margin-inline-end:30px;font-weight:500}.tape b{margin-inline-end:7px;color:var(--hud)}.tape span span{margin:0}@keyframes t{to{transform:translateX(-50%)}}
@@ -46,7 +51,7 @@ button{cursor:pointer;font-weight:700}button:hover,select:hover{border-color:var
 @media(max-width:480px){.r{grid-template-columns:28px 32px minmax(0,1fr) 52px 54px}.r>.sp,.r.h>span:nth-child(5){display:none}}
 </style>
 <main class="w"><div class="f"><input id="q" type="search" placeholder="Search players or tickers" aria-label="Search"><select id="view" aria-label="Show"><option value="all">All players</option><option value="reg">Regulars only</option><option value="watch">My watchlist</option></select><select id="team" aria-label="Team"><option value="">All teams</option></select><select id="pos" aria-label="Position"><option value="">All positions</option><option value="G">Guards</option><option value="F">Forwards</option><option value="C">Centers</option></select><select id="sort" aria-label="Sort"><option value="rk">Highest rated</option><option value="up">Biggest gain</option><option value="dn">Biggest loss</option></select></div>
-<div class="r h"><span class="e">Rank</span><span></span><span class="tk" style="color:inherit;font:inherit">Ticker</span><span id="hp">Player</span><span>Season</span><span class="e">Rating</span><span class="e">Change</span><span class="e rc">Rank move</span></div><div id="list"></div><button id="more"></button></main>
+<div class="r h"><span class="e">Rank</span><span></span><span class="tk" style="color:inherit;font:inherit">Ticker</span><span id="hp">Player</span><span>Season</span><button class="e order" id="ratingSort" type="button" title="Highest rated first" data-arrow="↓" aria-pressed="true">Rating</button><button class="e order" id="changeSort" type="button" title="Biggest gains first" data-arrow="↕" aria-pressed="false">Change</button><span class="e rc">Rank move</span></div><div id="list"></div><button id="more"></button></main>
 <style>
 footer{color:var(--mut);font-size:13px;line-height:1.5;padding-block:4px 36px}footer a{color:inherit}
 dialog{width:min(760px,calc(100vw - 20px));max-height:calc(100dvh - 24px);border:1px solid var(--hud);background:#04121bf7;color:var(--ink);padding:20px;box-shadow:0 0 70px #4fd8ff55}dialog::backdrop{background:#01060acc}.top{display:flex;justify-content:space-between;gap:12px;align-items:start}dialog h2{font-size:clamp(27px,7vw,34px)}#x{flex:none}#dc>span{display:inline-block}dialog h3{font-size:21px;margin:20px 0 8px}.big{font-size:54px;margin-top:10px;text-shadow:0 0 24px #4fd8ff99}
@@ -79,7 +84,15 @@ const draw=()=>{if(!D)return;apply();const tv=mode==='t',M=(tv?tn:now.filter(r=>
  $('ris').innerHTML=M.slice(0,5).map(li).join('')||'<p class="m">No earlier date to compare.</p>';$('fal').innerHTML=M.slice(-5).reverse().map(li).join('')||'<p class="m">No earlier date to compare.</p>';
  const tp=now.slice(0,30).map(r=>`<span><b>${tick.get(r.key)}</b>${r.score.toFixed(1)} ${chg(r)}</span>`).join('');$('tape').innerHTML=tp+tp;
  for(const i of['view','team','pos'])$(i).hidden=tv;$('hp').textContent=tv?'Team':'Player';$('q').placeholder=tv?'Search teams':'Search players or tickers';const q=E.key($('q').value),t=$('team').value,p=$('pos').value,w=$('view').value,o=$('sort').value;let L=tv?tn.filter(r=>!q||E.key(r.name+' '+r.key).includes(q)):now.filter(r=>(!q||r.key.includes(q)||tick.get(r.key).toLowerCase().startsWith(q))&&(!t||r.team===t)&&(!p||r.pos.includes(p))&&(w==='all'||(w==='reg'?r.reg:watch.has(r.key))));
- if(o!=='rk')L=L.sort((a,b)=>o==='up'?(b.mv?.v??-99)-(a.mv?.v??-99):(a.mv?.v??99)-(b.mv?.v??99));
+ const byChange=o!=='rk', rise=o==='up';
+ const rating=$('ratingSort'),change=$('changeSort');
+ rating.setAttribute('aria-pressed',String(!byChange));
+ rating.dataset.arrow=byChange?'↕':'↓';
+ change.setAttribute('aria-pressed',String(byChange));
+ change.dataset.arrow=byChange?(rise?'↓':'↑'):'↕';
+ change.title=rise?'Show biggest losses first':'Show biggest gains first';
+ change.setAttribute('aria-label','Change. '+(byChange?(rise?'Biggest gains first. ':'Biggest losses first. '):'')+change.title);
+ if(byChange)L.sort((a,b)=>!a.mv||!b.mv?Number(!!b.mv)-Number(!!a.mv):(rise?b.mv.v-a.mv.v:a.mv.v-b.mv.v)||a.rk-b.rk);
  $('more').hidden=L.length<=50;$('more').textContent=all?'Show top 50 only':`Show all ${L.length} players`;
  if(tv){$('list').innerHTML=L.map(r=>`<div class="r"><span class="n e" style="font-size:20px">${r.rk}</span><span></span><span class="tk">${esc(r.key)}</span><button class="o" data-t="${esc(r.key)}">${esc(r.name)}<small>Led by ${esc(r.men[0].name)}</small></button><span class="sp">${spark(r.key,TR)}</span><span class="pr e">${r.score.toFixed(1)}</span><b class="e">${chg(r)}</b><span class="e rc ${r.mv?cl(r.mv.rk):'m'}">${r.mv?(r.mv.rk>0?'▲ '+r.mv.rk:r.mv.rk<0?'▼ '+-r.mv.rk:'0'):'–'}</span></div>`).join('')||'<p class="m">No teams match.</p>';if(open&&$('dlg').open)(NM[open]?showT:show)(open);return}
 
@@ -107,6 +120,8 @@ $('d1').onchange=e=>{if(e.target.value)go(near(e.target.value));else draw()};
 const teams=()=>{const t=$('team').value;$('team').innerHTML='<option value="">All teams</option>'+[...new Set(now.map(r=>r.team))].sort().map(x=>`<option>${esc(x)}</option>`).join('');$('team').value=t};
 document.addEventListener('click',e=>{const k=e.target.closest('[data-k]'),w=e.target.closest('[data-w]'),t=e.target.closest('[data-t]'),p=e.target.closest('[data-p]');if(k){show(k.dataset.k);$('dlg').scrollTop=0}if(p){per=p.dataset.p;draw()}if(t)showT(t.dataset.t);const mo=e.target.closest('[data-m]');if(mo){mode=mo.dataset.m;for(const b of $('mode').children)b.setAttribute('aria-pressed',b===mo);$('q').value='';all=false;draw()}if(w){const x=w.dataset.w,on=!watch.has(x);on?watch.add(x):watch.delete(x);w.textContent=on?'★':'☆';w.setAttribute('aria-pressed',on);ls('x-watch',JSON.stringify([...watch]));}});
 $('x').onclick=()=>$('dlg').close();$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
+$('changeSort').onclick=()=>{$('sort').value=$('sort').value==='up'?'dn':'up';draw()};
+$('ratingSort').onclick=()=>{$('sort').value='rk';draw()};
 for(const i of['q','view','team','pos','sort'])$(i).oninput=()=>{all=false;draw()};$('more').onclick=()=>{all=!all;draw()};
 let rw=0;const ro=new ResizeObserver(()=>{if(D&&snaps.length&&innerWidth!==rw){rw=innerWidth;if($('dlg').open)(NM[open]?showT:show)(open)}});ro.observe(document.body);
 (async()=>{let X;try{[D,X]=await Promise.all(['data.json','days.json'].map(f=>fetch(f,{cache:'no-cache'}).then(r=>r.json())))}catch{$('list').textContent='The ratings could not load. Reload the page.';return}
