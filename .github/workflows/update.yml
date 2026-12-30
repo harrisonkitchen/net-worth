@@ -1,0 +1,57 @@
+name: Update Net Worth
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 13 * * *'
+    - cron: '17 17 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: site
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Refresh ratings from box scores
+        run: |
+          mkdir fresh
+          cp last.json fresh/
+          if pip install pandas numpy && python3 build.py fresh; then
+            cp fresh/*.json .
+            git config user.name net-worth-bot
+            git config user.email net-worth-bot@users.noreply.github.com
+            git add last.json days.json data.json
+            if ! git diff --cached --quiet; then
+              git commit -m 'Refresh NBA ratings'
+              git push
+            fi
+          elif [ "$GITHUB_EVENT_NAME" = push ]; then
+            echo '::warning::Using the saved ratings because the refresh failed.'
+          else
+            exit 1
+          fi
+          cat last.json
+      - id: pages
+        uses: actions/configure-pages@v6
+      - name: Prepare website files
+        run: |
+          mkdir public
+          cp index.html engine.js icon.png logo.png social.png days.json last.json data.json public/
+          sed -i 's|content="social.png"|content="${{ steps.pages.outputs.base_url }}/social.png"|' public/index.html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+      - id: deploy
+        uses: actions/deploy-pages@v5
